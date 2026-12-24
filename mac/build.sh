@@ -22,6 +22,8 @@ pkill -x MySend || true
 while pgrep -xq MySend; do sleep 0.2; done
 rm -rf /Applications/MySend.app
 cp -R "$app" /Applications/
+# Otherwise macOS could open this copy instead.
+rm -rf "$app"
 open /Applications/MySend.app
 bin="$HOME/.local/bin"
 mkdir -p "$bin"

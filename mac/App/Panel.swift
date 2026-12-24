@@ -36,8 +36,8 @@ struct Panel: View {
                     .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
             } else {
                 VStack(spacing: 0) {
-                    ForEach(hub.devices) { device in
-                        if device.id != hub.devices.first?.id { Divider().padding(.leading, 44) }
+                    ForEach(devices) { device in
+                        if device.id != devices.first?.id { Divider().padding(.leading, 44) }
                         Row(hub: hub, device: device)
                     }
                 }
@@ -64,6 +64,11 @@ struct Panel: View {
         .tint(coral)
         // Files dropped beside the devices wait until one is picked.
         .dropDestination(for: URL.self) { urls, _ in hub.stage(urls); return true }
+    }
+
+    /// Online ones first.
+    private var devices: [Device] {
+        hub.devices.filter { hub.online.contains($0.address) } + hub.devices.filter { !hub.online.contains($0.address) }
     }
 }
 

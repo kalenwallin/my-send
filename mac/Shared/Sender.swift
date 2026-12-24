@@ -69,6 +69,8 @@ final class Sender: @unchecked Sendable {
     private let lock = NSLock()
     private var socket: Socket?
     private var cancelled = false
+    /// Finished once the other device knows that this was cancelled.
+    let told = DispatchGroup()
     /// How long to keep trying after the last byte that arrived.
     private let patience: TimeInterval = 120
 
@@ -107,8 +109,9 @@ final class Sender: @unchecked Sendable {
         }
         socket?.close()
         // The receiver would otherwise wait for this transfer to resume.
-        let (address, id) = (address, id)
-        DispatchQueue.global().async {
+        told.enter()
+        DispatchQueue.global().async { [self] in
+            defer { told.leave() }
             guard let socket = try? Socket(to: address, port: Environment.peerPort, seconds: 4) else { return }
             socket.finish(Message(type: .cancel, id: id))
         }

@@ -172,6 +172,24 @@ test("cancelling on either side discards the files", async () => {
   assert.match(JSON.parse(result.out).error, /Cancelled/);
 });
 
+test("Ctrl-C tells the other device to stop", async () => {
+  writeFileSync(join(source, "stopped.bin"), randomBytes(50_000_000));
+  const seen = [];
+  const phone = await device(({ message, say }) => {
+    seen.push(message);
+    // Never reads, so the transfer can't finish.
+    if (message.type === "send") say({ type: "ready", file: 0, offset: 0 });
+  });
+  const running = cli(["stopped.bin"], phone.port);
+  await wait(() => seen.length === 1);
+  running.child.kill("SIGINT");
+  const result = await running;
+  phone.close();
+  assert.equal(result.code, 130);
+  assert.match(result.err, /Cancelled/);
+  assert.deepEqual(seen.map((m) => [m.type, m.id === seen[0].id]), [["send", true], ["cancel", true]]);
+});
+
 test("refuses paths that leave the folder", async () => {
   for (const path of ["../evil.txt", "/tmp/evil.txt", "a/../../evil.txt", "a//b", "", "."]) {
     const l = link();

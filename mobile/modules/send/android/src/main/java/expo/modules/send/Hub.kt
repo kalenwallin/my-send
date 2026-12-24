@@ -389,7 +389,7 @@ object Hub : Receiver.Host {
 
   /** Everything the app shows, as JSON. */
   fun state(): String {
-    val list = devices.values.sortedBy { it.getString("name").lowercase() }.map {
+    val list = devices.values.sortedWith(compareBy({ it.getString("address") !in online }, { it.getString("name").lowercase() })).map {
       val address = it.getString("address")
       JSONObject().put("address", address).put("name", it.getString("name")).put("kind", it.getString("kind"))
         .put("online", address in online).put("asking", address in asking)

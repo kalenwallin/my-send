@@ -5,14 +5,10 @@ import SwiftUI
 import UserNotifications
 
 @main
-@MainActor
-enum Main {
-    static let delegate = AppDelegate()
-
-    static func main() {
-        NSApplication.shared.delegate = delegate
-        NSApplication.shared.run()
-    }
+struct MySendApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    // The panel belongs to the delegate, because a SwiftUI menu bar icon can't accept dropped files.
+    var body: some Scene { Settings { EmptyView() } }
 }
 
 @MainActor
@@ -23,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private let popover = NSPopover()
     private var item: NSStatusItem!
     private var watch: AnyCancellable?
+    /// Files that launched the app. They wait until the menu bar icon is in place. Nil after that.
+    private var early: [URL]? = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -43,6 +41,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         panel.sizingOptions = .preferredContentSize
         popover.contentViewController = panel
         NSApp.servicesProvider = self
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+            let files = early ?? []
+            early = nil
+            if !files.isEmpty { stage(files) }
+        }
 
         guard Environment.home == nil else { return }
         UNUserNotificationCenter.current().delegate = self
@@ -85,8 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     /// Files opened with MySend: `open -a MySend photo.jpg`, or Open With in Finder.
     func application(_ application: NSApplication, open urls: [URL]) {
         let files = urls.filter(\.isFileURL)
-        // The menu bar icon needs a moment to appear if this also launched the app.
-        if !files.isEmpty { DispatchQueue.main.async { self.stage(files) } }
+        if early != nil { early! += files } else if !files.isEmpty { stage(files) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {

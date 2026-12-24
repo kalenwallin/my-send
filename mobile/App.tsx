@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Alert, Image, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Alert, Image, Linking, PermissionsAndroid, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Manrope_500Medium, Manrope_700Bold, useFonts } from "@expo-google-fonts/manrope";
@@ -124,11 +124,15 @@ function Main() {
     const changes = Send.addListener("change", (event) => setState(JSON.parse(event.state)));
     return () => changes.remove();
   }, []);
+  // Files shared from another app, and new devices, appear at the top.
+  const page = useRef<ScrollViewInstance>(null);
+  const top = `${state?.preparing} ${state?.staged?.title} ${state?.problem} ${state?.requests.length}`;
+  useEffect(() => page.current?.scrollTo({ y: 0 }), [top]);
   if (!state) return null;
   const { devices, requests, staged, transfers } = state;
 
   return (
-    <ScrollView contentContainerStyle={s.body}>
+    <ScrollView ref={page} contentContainerStyle={s.body}>
       <View style={s.header}>
         <Image source={require("./mark.png")} style={s.mark} />
         <View style={s.grow}>

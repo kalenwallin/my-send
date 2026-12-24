@@ -25,9 +25,10 @@ let help = """
       --version   Print the version.
 
     EXIT CODES
-      0  Done
-      1  Something went wrong, such as the device being offline
-      2  The command wasn't understood
+      0    Done
+      1    Something went wrong, such as the device being offline
+      2    The command wasn't understood
+      130  Cancelled with Ctrl-C
 
     EXAMPLES
       mysend app-release.apk --to s22
@@ -43,9 +44,10 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 let json = arguments.prefix { $0 != "--" }.contains("--json")
 
 func fail(_ error: Error) -> Never {
-    let text = error.localizedDescription
+    let stopped = error is CancellationError
+    let text = stopped ? "Cancelled" : error.localizedDescription
     if json { output(["error": text]) } else { note("mysend: \(text)") }
-    exit(error is Usage ? 2 : 1)
+    exit(stopped ? 130 : error is Usage ? 2 : 1)
 }
 
 func note(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
@@ -141,7 +143,8 @@ func send() throws {
     let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
     interrupt.setEventHandler {
         sender.cancel()
-        Thread.sleep(forTimeInterval: 1)
+        // Normally `run` ends first and says so.
+        Thread.sleep(forTimeInterval: 5)
         exit(130)
     }
     interrupt.resume()
@@ -153,6 +156,7 @@ func send() throws {
     defer { if live { FileHandle.standardError.write(Data(clear.utf8)) } }
     let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Sending files")
     defer { ProcessInfo.processInfo.endActivity(activity) }
+    defer { sender.told.wait() }
     try sender.run { event in
         guard live else { return }
         switch event {
