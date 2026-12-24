@@ -52,7 +52,8 @@ class SendModule : Module() {
     AsyncFunction("send") { address: String -> Hub.send(address) }.runOnQueue(Queues.MAIN)
     AsyncFunction("unstage") { Hub.unstage() }.runOnQueue(Queues.MAIN)
     AsyncFunction("cancel") { id: String -> Hub.cancel(id) }.runOnQueue(Queues.MAIN)
-    AsyncFunction("open") { id: String -> Hub.open(id) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("open") { id: String, index: Int? -> Hub.open(id, index) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("names") { id: String -> Hub.names(id) }.runOnQueue(Queues.MAIN)
     AsyncFunction("clear") { Hub.clear() }.runOnQueue(Queues.MAIN)
     AsyncFunction("pick") { address: String ->
       target = address

@@ -3,7 +3,7 @@ import { Alert, Image, Linking, PermissionsAndroid, Platform, Pressable, ScrollV
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Manrope_500Medium, Manrope_700Bold, useFonts } from "@expo-google-fonts/manrope";
-import { ArrowDown, ArrowUp, BellRing, Files, Laptop, Plus, Send as Plane, Smartphone, TriangleAlert, WifiOff, X } from "lucide-react-native";
+import { ArrowDown, ArrowUp, BellRing, ChevronDown, ChevronUp, Files, Laptop, Plus, Send as Plane, Smartphone, TriangleAlert, WifiOff, X } from "lucide-react-native";
 import Send, { type Device, type State, type Transfer } from "./modules/send";
 
 const coral = "#ff6b4f", ink = "#10131f", dim = "#a3a9bd", white = "#f7f4ee", edge = "#2b3148";
@@ -88,12 +88,20 @@ function TransferRow({ transfer, first }: { transfer: Transfer; first: boolean }
     cancelled: `${other} · Cancelled`,
     failed: transfer.error ?? "Something went wrong",
   }[transfer.state];
-  const open = async () => {
-    if (!(await Send.open(transfer.id))) Alert.alert("Can't open this file", "It's in the MySend folder in Downloads, unless you moved or deleted it.");
+  const [names, setNames] = useState<(string | null)[]>();
+  const open = async (index: number | null) => {
+    if (!(await Send.open(transfer.id, index))) Alert.alert("Can't open this file", "It's in the MySend folder in Downloads, unless you moved or deleted it.");
   };
   const can = transfer.files.length > 0;
-  return (
-    <Pressable disabled={!can} onPress={open} accessibilityRole={can ? "button" : undefined} accessibilityHint={can ? "Opens it" : undefined}
+  const several = transfer.files.length > 1;
+  const Chevron = names ? ChevronUp : ChevronDown;
+  const press = async () => {
+    if (!several) return open(0);
+    setNames(names ? undefined : await Send.names(transfer.id));
+  };
+  const row = (
+    <Pressable disabled={!can} onPress={press} accessibilityRole={can ? "button" : undefined}
+      accessibilityHint={can ? (several ? "Shows its files" : "Opens it") : undefined} accessibilityState={several ? { expanded: !!names } : undefined}
       android_ripple={{ color: "#ffffff18" }} style={[s.row, !first && s.line]}>
       <Icon color={running || transfer.state === "done" ? coral : dim} size={22} />
       <View style={s.grow}>
@@ -106,7 +114,24 @@ function TransferRow({ transfer, first }: { transfer: Transfer; first: boolean }
         <Text style={s.dim}>{detail}</Text>
       </View>
       {running && <IconButton label={`Cancel ${transfer.title}`} onPress={() => Send.cancel(transfer.id)} />}
+      {can && (several ? <Chevron color={dim} size={22} /> : <Text style={s.clear}>Open</Text>)}
     </Pressable>
+  );
+  if (!names) return row;
+  return (
+    <View>
+      {row}
+      {names.map((name, i) => (
+        <Pressable key={transfer.files[i]} disabled={!name} onPress={() => open(i)} accessibilityRole="button" accessibilityState={{ disabled: !name }}
+          android_ripple={{ color: "#ffffff18" }} style={s.file}>
+          <Text style={[s.text, s.grow, !name && { color: dim }]} numberOfLines={1} ellipsizeMode="middle">{name ?? "Deleted"}</Text>
+          {name && <Text style={s.clear}>Open</Text>}
+        </Pressable>
+      ))}
+      <Pressable onPress={() => open(null)} accessibilityRole="button" android_ripple={{ color: "#ffffff18" }} style={s.file}>
+        <Text style={[s.dim, s.grow]}>Show all in Downloads</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -257,6 +282,7 @@ const s = StyleSheet.create({
   section: { paddingHorizontal: 6, paddingTop: 8 },
   pair: { flexDirection: "row", gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 18, paddingVertical: 14, minHeight: 72 },
+  file: { flexDirection: "row", alignItems: "center", gap: 14, paddingLeft: 54, paddingRight: 18, minHeight: 48 },
   line: { borderTopWidth: 1, borderColor: edge },
   grow: { flex: 1 },
   button: { alignItems: "center", justifyContent: "center", minHeight: 50, borderRadius: 16, backgroundColor: coral, paddingHorizontal: 18 },

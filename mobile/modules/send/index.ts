@@ -46,8 +46,10 @@ declare class SendModule extends NativeModule<{ change(event: { state: string })
   send(address: string): Promise<void>;
   unstage(): Promise<void>;
   cancel(id: string): Promise<void>;
-  /** False if no app can open the file. */
-  open(id: string): Promise<boolean>;
+  /** Opens one received file, or Downloads if there is no index and there were several. False if no app can open it. */
+  open(id: string, index: number | null): Promise<boolean>;
+  /** Names of the received files, in the order of `files`. Null for ones that were deleted. */
+  names(id: string): Promise<(string | null)[]>;
   clear(): Promise<void>;
   allowBackground(): Promise<void>;
 }

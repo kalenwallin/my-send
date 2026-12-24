@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
@@ -360,18 +361,30 @@ object Hub : Receiver.Host {
     changed()
   }
 
-  /** Opens a received file, or Downloads if there were several. */
-  fun open(id: String): Boolean {
-    val intent = transfers.find { it.id == id }?.let { opener(context, it) } ?: return false
+  /** Names of the received files, in order. Null for ones that were deleted. */
+  fun names(id: String): List<String?> = transfers.find { it.id == id }?.files.orEmpty().map { file ->
+    try {
+      context.contentResolver.query(Uri.parse(file), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: Exception) { Log.w(TAG, "Could not look up $file", e); null }
+  }
+
+  /** Opens one received file, or Downloads if there is no index and there were several. */
+  fun open(id: String, index: Int?): Boolean {
+    val transfer = transfers.find { it.id == id } ?: return false
+    val intent = if (index == null) opener(context, transfer) else viewer(context, Uri.parse(transfer.files.getOrNull(index) ?: return false))
     return try { context.startActivity(intent); true } catch (e: Exception) { Log.w(TAG, "Could not open", e); false }
   }
 
   fun opener(context: Context, transfer: Transfer): Intent {
     val uri = transfer.files.singleOrNull()?.let(Uri::parse)
       ?: return Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return Intent(Intent.ACTION_VIEW).setDataAndType(uri, context.contentResolver.getType(uri))
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    return viewer(context, uri)
   }
+
+  private fun viewer(context: Context, uri: Uri) =
+    Intent(Intent.ACTION_VIEW).setDataAndType(uri, context.contentResolver.getType(uri))
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 
   // Awake
 
