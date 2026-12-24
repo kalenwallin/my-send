@@ -47,7 +47,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 The release build uses a debug signing key. Use your own signing configuration for distribution. Expo Go can't run the app because of the Kotlin module.
 
-Open MySend on the phone. Your Mac appears within half a minute. Tap **Allow**, then **Allow in background** so files arrive while the phone is locked.
+Open MySend on the phone. Your Mac appears within half a minute. Tap **Allow**, then **Allow in background** so files arrive while the phone is locked. **Hide notification** opens the setting that turns off the permanent "Ready to receive files" notification.
 
 ## Send files
 

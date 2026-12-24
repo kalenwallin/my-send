@@ -412,6 +412,7 @@ object Hub : Receiver.Host {
       .put("staged", staged?.let { JSONObject().put("title", Transfer("", false, "", it.names.take(1), it.files.size, 0).title).put("bytes", it.bytes) })
       .put("transfers", JSONArray(transfers.map { it.json() }))
       .put("notifications", NotificationManagerCompat.from(context).areNotificationsEnabled())
+      .put("readyHidden", ReceiveService.hidden(context))
       .put("battery", context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName))
       .toString()
   }

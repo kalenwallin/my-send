@@ -1,5 +1,6 @@
 package expo.modules.send
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,11 +10,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
-/** Keeps the app running so files can arrive at any time. Android requires a notification for this. */
+/**
+ * Keeps the app running so files can arrive at any time. Android requires a notification for this, and only the user can
+ * hide it, by turning off its channel. Progress has a channel of its own, so it still shows then.
+ */
 class ReceiveService : Service() {
   override fun onBind(intent: Intent?) = null
 
@@ -21,7 +26,9 @@ class ReceiveService : Service() {
     Hub.start(this)
     channels(this)
     val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
-    ServiceCompat.startForeground(this, STATUS, status(this), type)
+    ServiceCompat.startForeground(this, STATUS, ready(this), type)
+    // Left behind if the app was killed during a transfer.
+    if (Hub.active == null) manager(this).cancel(PROGRESS)
     running = true
     return START_STICKY
   }
@@ -30,6 +37,8 @@ class ReceiveService : Service() {
 
   companion object {
     private const val STATUS = 1
+    private const val PROGRESS = 3
+    private const val READY = "status"
     private var running = false
     private var shown = 0L
 
@@ -43,23 +52,34 @@ class ReceiveService : Service() {
 
     fun stop(context: Context) { context.stopService(Intent(context, ReceiveService::class.java)) }
 
-    /** Shows the progress of the current transfer. */
+    /** Shows the progress of the current transfer, and removes it at the end. */
     fun update(context: Context) {
+      val transfer = Hub.active ?: return manager(context).cancel(PROGRESS)
       val now = System.currentTimeMillis()
-      // Android drops notifications that change too often, so the last one must not come right after another.
-      if (!running || Hub.active != null && now - shown < 1000) return
+      // Android drops notifications that change too often.
+      if (!running || now - shown < 1000) return
       shown = now
-      manager(context).notify(STATUS, status(context))
+      manager(context).notify(PROGRESS, progress(context, transfer))
     }
 
-    private fun status(context: Context): android.app.Notification {
-      val transfer = Hub.active
-      val builder = NotificationCompat.Builder(context, "status").setSmallIcon(R.drawable.send_plane).setColor(CORAL)
+    /** Whether the user turned off the notification that shows while nothing is happening. */
+    fun hidden(context: Context) =
+      manager(context).getNotificationChannel(READY)?.importance == NotificationManager.IMPORTANCE_NONE
+
+    /** Opens the setting that hides it. */
+    fun hider(context: Context) = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+      .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, READY)
+
+    private fun builder(context: Context, channel: String) =
+      NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.send_plane).setColor(CORAL)
         .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(app(context))
-      if (transfer == null) return builder.setContentTitle("Ready to receive files").build()
+
+    private fun ready(context: Context) = builder(context, READY).setContentTitle("Ready to receive files").build()
+
+    private fun progress(context: Context, transfer: Transfer): Notification {
       val verb = if (transfer.incoming) "Receiving" else "Sending"
       val percent = if (transfer.bytes == 0L) 0 else (transfer.sent * 100 / transfer.bytes).toInt()
-      return builder.setContentTitle("$verb ${transfer.title}")
+      return builder(context, "progress").setContentTitle("$verb ${transfer.title}")
         .setContentText((if (transfer.incoming) "From " else "To ") + transfer.device).setProgress(100, percent, transfer.state == "waiting").build()
     }
 
@@ -74,7 +94,8 @@ class ReceiveService : Service() {
       context, 0, context.packageManager.getLaunchIntentForPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
 
     private fun channels(context: Context) = manager(context).createNotificationChannels(listOf(
-      NotificationChannel("status", "Status", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+      NotificationChannel(READY, "Ready to receive", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+      NotificationChannel("progress", "Transfer progress", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
       NotificationChannel("received", "Received files", NotificationManager.IMPORTANCE_HIGH)))
 
     private const val CORAL = 0xFFFF6B4F.toInt()

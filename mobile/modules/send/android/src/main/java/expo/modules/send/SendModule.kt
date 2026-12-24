@@ -61,6 +61,9 @@ class SendModule : Module() {
         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
       requireNotNull(appContext.currentActivity).startActivityForResult(intent, PICK)
     }.runOnQueue(Queues.MAIN)
+    AsyncFunction("hideReady") {
+      requireNotNull(appContext.currentActivity).let { it.startActivity(ReceiveService.hider(it)) }
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("allowBackground") {
       val activity = requireNotNull(appContext.currentActivity)
       @SuppressLint("BatteryLife") // Files have to arrive while the phone is locked.

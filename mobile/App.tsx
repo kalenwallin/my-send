@@ -220,7 +220,7 @@ function Main() {
         )
       )}
 
-      {devices.length > 0 && (!state.battery || !state.notifications) && (
+      {devices.length > 0 && (!state.battery || !state.notifications || !state.readyHidden) && (
         <Notice icon={<BellRing color={coral} size={22} />} title="Finish setting up">
           {!state.battery && (
             <>
@@ -232,6 +232,12 @@ function Main() {
             <>
               <Text style={s.dim}>Get a notification when files arrive.</Text>
               <Button quiet label="Allow notifications" onPress={allowNotifications} />
+            </>
+          )}
+          {state.notifications && !state.readyHidden && (
+            <>
+              <Text style={s.dim}>Hide the “Ready to receive files” notification by turning it off in Android's settings. Files still arrive.</Text>
+              <Button quiet label="Hide notification" onPress={() => Send.hideReady()} />
             </>
           )}
         </Notice>

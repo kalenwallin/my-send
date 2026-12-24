@@ -30,6 +30,8 @@ export type State = {
   problem?: string;
   transfers: Transfer[];
   notifications: boolean;
+  /** Whether the "Ready to receive files" notification is turned off. */
+  readyHidden: boolean;
   /** Whether Android lets MySend run while the phone sleeps. */
   battery: boolean;
 };
@@ -52,6 +54,8 @@ declare class SendModule extends NativeModule<{ change(event: { state: string })
   names(id: string): Promise<(string | null)[]>;
   clear(): Promise<void>;
   allowBackground(): Promise<void>;
+  /** Opens the setting that turns off the "Ready to receive files" notification. */
+  hideReady(): Promise<void>;
 }
 
 export default requireNativeModule<SendModule>("Send");
