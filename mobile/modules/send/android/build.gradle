@@ -1,0 +1,9 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+group = 'expo.modules.send'
+version = '1.0.0'
+android { namespace "expo.modules.send" }
+dependencies {
+  implementation "androidx.core:core-ktx:1.13.1"
+  testImplementation "junit:junit:4.13.2"
+}
