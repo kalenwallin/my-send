@@ -55,30 +55,51 @@ class Receiver(private val context: Context, private val host: Host) {
   /** Finished or cancelled transfers, in case the sender missed the answer and asks again. */
   private val ended = ConcurrentHashMap<String, String>()
   private var server: ServerSocket? = null
-  val listening get() = server?.isClosed == false
+  private val listening get() = server?.isClosed == false
+  /** Where to listen, also while that isn't working. */
+  private var wanted: InetAddress? = null
+  private val retry = Runnable { wanted?.let(::listen) }
 
-  /** Other networks can't reach it, because it listens only on the Tailscale address. */
+  /** Other networks can't reach it, because it listens only on the Tailscale address. Runs on the main thread. */
   fun listen(address: InetAddress) {
     if (listening && server?.inetAddress == address) return
     stop()
+    wanted = address
     val server = ServerSocket()
     try {
       server.reuseAddress = true
       server.bind(InetSocketAddress(address, PORT))
     } catch (e: IOException) {
       Log.w(TAG, "Could not listen", e)
-      return server.close()
+      server.close()
+      main.postDelayed(retry, 5000)
+      return
     }
     this.server = server
     thread(name = "accept", isDaemon = true) {
-      while (!server.isClosed) try {
-        val link = Link(server.accept())
+      while (true) {
+        val socket = try { server.accept() } catch (e: IOException) {
+          if (server.isClosed) break
+          // Android can close the socket underneath. The server doesn't notice, and accepting would fail forever.
+          Log.w(TAG, "Stopped listening, starting again", e)
+          server.close()
+          // Otherwise a locked phone could fall asleep before it listens again.
+          host.awake { Thread.sleep(1000); main.post(retry) }
+          break
+        }
+        val link = try { Link(socket) } catch (e: IOException) {
+          Log.i(TAG, "Missed a connection: $e")
+          socket.close()
+          continue
+        }
         thread(name = "receive", isDaemon = true) { host.awake { serve(link) } }
-      } catch (e: IOException) { if (!server.isClosed) Log.i(TAG, "Missed a connection: $e") }
+      }
     }
   }
 
   fun stop() {
+    wanted = null
+    main.removeCallbacks(retry)
     server?.close()
     server = null
   }
